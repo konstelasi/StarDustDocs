@@ -4,6 +4,8 @@
 
 Tidak ada yang di sini termasuk API publik yang diversikan. Bentuk kolom bisa berubah antar rilis. Method pada `StarDust`-lah yang dicakup oleh [Versi dan stabilitas](/id/project/versioning).
 
+Tabel ditulis di sini dengan nama polosnya. Bila Anda mengatur `tablePrefix`, setiap nama membawa prefix itu, sehingga `entry_data` menjadi `sd_entry_data` dengan `sd_`. Lihat [Berbagi database dengan aplikasi lain](/id/usage/configuration#berbagi-database-dengan-aplikasi-lain).
+
 ## Data entry
 
 `entry_data` adalah system of record. Setiap entry, di setiap model, untuk setiap tenant, tersimpan di sini sebagai satu baris, dengan seluruh set field-nya sebagai JSON di kolom `fields` di samping `tenant_id`, `model_id`, `created_at`, `updated_at`, dan `deleted_at`. Penghapusan bersifat soft: `deleted_at` distempel, barisnya tetap ada. Tidak ada bagian lain dari engine yang bisa memegang nilai yang tidak dimiliki tabel ini juga. Setiap slot terindeks adalah materialisasi dari nilai yang lebih dulu ada di sini. Lihat [Entry dan payload](/id/concepts/entries-and-payloads).

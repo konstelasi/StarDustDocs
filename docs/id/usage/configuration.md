@@ -81,6 +81,7 @@ Nilai bawaannya cocok untuk sebagian besar instalasi. Berikut yang paling dulu b
 | `clock` | Jam sistem UTC | Di test. |
 | `artifactDir` | `sys_get_temp_dir()/stardust` | Di produksi, untuk mengarahkan ke direktori yang persisten dan bisa ditulis yang **tidak bisa diakses lewat web**. File ekspor dan payload impor asinkron disimpan di sini, jadi daemon harus memakai direktori yang sama. Lihat [catatan di bawah](#pengaturan-dan-daemon-bawaan). |
 | `pidFileDir` | `sys_get_temp_dir()/stardust` | Tempat pid file Watcher dan flag file shutdown berada. Arahkan ke direktori lokal yang bisa ditulis. |
+| `tablePrefix` | Tidak ada | Saat database dipakai bersama aplikasi lain atau instalasi kedua. Lihat [Berbagi database dengan aplikasi lain](#berbagi-database-dengan-aplikasi-lain). |
 | `queryFilterLimits` | Kedalaman 8, 256 node, string 4 096 karakter | Jika Anda menerima filter dari klien yang tidak tepercaya dan ingin batas yang lebih ketat. Lihat [Keamanan](/id/operations/security#menerima-filter-dari-sumber-yang-tidak-tepercaya). |
 | `searchDriver` | Driver MySQL bawaan | Untuk mendelegasikan pembacaan ke layanan pencarian eksternal. Lihat [Driver pencarian kustom](/id/extending/custom-search-drivers). |
 | `pageIndexHeadroom` | 4 | Untuk mengubah seberapa banyak kapasitas index cadangan yang dibawa setiap page baru. Lihat [Penyetelan](/id/operations/tuning#index-headroom). |
@@ -91,7 +92,7 @@ Penyetelan daemon (ukuran chunk, pengaturan laju worker, percobaan ulang lock) d
 
 ### Pengaturan dan daemon bawaan
 
-`Config` hanya memengaruhi proses yang membangunnya. **`bin/stardust` membangun `Config`-nya sendiri hanya dari `STARDUST_DSN`, `STARDUST_USER`, dan `STARDUST_PASS`, dan membiarkan semua pengaturan lain pada nilai bawaan.** Jadi nilai yang Anda atur di aplikasi, seperti `artifactDir`, `pidFileDir`, `pageIndexHeadroom`, atau ukuran chunk, tidak sampai ke daemon yang dijalankan dengan `bin/stardust`.
+`Config` hanya memengaruhi proses yang membangunnya. **`bin/stardust` membangun `Config`-nya sendiri hanya dari `STARDUST_DSN`, `STARDUST_USER`, `STARDUST_PASS`, dan `STARDUST_TABLE_PREFIX` yang opsional, dan membiarkan semua pengaturan lain pada nilai bawaan.** Jadi nilai yang Anda atur di aplikasi, seperti `artifactDir`, `pidFileDir`, `pageIndexHeadroom`, atau ukuran chunk, tidak sampai ke daemon yang dijalankan dengan `bin/stardust`.
 
 Untuk sebagian besar pengaturan, artinya daemon memakai nilai bawaan. Untuk `artifactDir` dampaknya lebih besar, karena aplikasi Anda dan daemon harus memakai direktori yang sama. [Integrasi dengan aplikasi Anda](/id/usage/integrating#menjalankan-daemon-berdampingan-dengan-aplikasi) menjelaskan cara menjaganya tetap sepakat, dan cara menjalankan daemon dari skrip Anda sendiri bila butuh pengaturan khusus.
 
@@ -99,7 +100,7 @@ Untuk sebagian besar pengaturan, artinya daemon memakai nilai bawaan. Untuk `art
 
 StarDust mengambil dua advisory lock MySQL. MySQL membatasi cakupan nama advisory lock pada seluruh *server*, bukan pada database Anda, sehingga di host tempat banyak akun berbagi satu server MySQL, dua instalasi StarDust akan berebut nama lock yang sama dan masing-masing sesekali tertahan menunggu yang lain.
 
-`Config::$lockNamespace` bernilai bawaan `null`, yang menurunkan namespace privat dari nama database Anda. Itu sudah benar secara otomatis dan tidak butuh tindakan apa pun dari Anda.
+`Config::$lockNamespace` bernilai bawaan `null`, yang menurunkan namespace privat dari nama database dan table prefix Anda. Itu sudah benar secara otomatis dan tidak butuh tindakan apa pun dari Anda.
 
 Atur secara eksplisit hanya dalam dua situasi:
 
@@ -109,3 +110,22 @@ Atur secara eksplisit hanya dalam dua situasi:
 String tidak kosong apa pun boleh dipakai. Ia hanya pengenal, bukan rahasia, dan nilainya tidak pernah keluar dari server Anda.
 
 **Satu catatan upgrade.** Lock yang dinamai dengan skema lama yang tidak terkualifikasi dan skema per-instalasi yang sekarang tidak saling mengenali. Saat Anda men-deploy versi yang mengubah skema itu, hentikan dulu daemon Anda (atau jeda baris cron), jangan me-restart-nya satu per satu. Pada jadwal cron, ongkosnya hanya satu putaran yang terlewat. Lihat [Upgrade](/id/operations/upgrading).
+
+## Berbagi database dengan aplikasi lain
+
+Secara bawaan StarDust membuat tabelnya dengan nama polos seperti `entry_data`, `stardust_models`, dan `entry_slots_page_1`, dan mengasumsikan tidak ada hal lain di database itu yang memakai nama-nama tersebut. Host yang hanya memberi Anda satu database sering membuat asumsi itu tidak berlaku. Atur <Term id="table-prefix">table prefix</Term>, maka setiap tabel yang dibuat StarDust mendapat teks itu di depan namanya. Dengan `sd_`, tabelnya menjadi `sd_entry_data`, `sd_stardust_models`, `sd_entry_slots_page_1`, dan seterusnya, sedangkan aplikasi yang punya `entry_data` sendiri tetap tidak tersentuh. Dokumentasi ini menulis tabel dengan nama polosnya, jadi bayangkan prefix di depan masing-masing bila Anda memakainya.
+
+```php
+$engine = new StarDust(new Config(pdo: $pdo, tablePrefix: 'sd_'));
+$engine->bootstrap();
+```
+
+| Topik | Ketentuannya |
+| :-- | :-- |
+| Isi prefix yang boleh | 1 sampai 16 karakter berupa huruf kecil, angka, dan garis bawah, dan diawali huruf. Selain itu melempar `InvalidArgumentException` saat `Config` dibangun. Prefix digabung apa adanya, jadi tulis `sd_` dan bukan `sd`. |
+| Yang dicakup | Setiap tabel, constraint bernama di dalamnya, nama advisory lock, file pid Watcher, dan file flag shutdown. Tidak ada hal lain di database Anda yang disentuh. |
+| Kapan memilihnya | Sebelum `bootstrap()` pertama. StarDust tidak mengganti nama tabel, jadi mengarahkan database yang sudah berisi data ke prefix lain akan memulai instalasi kedua yang kosong di samping yang pertama. |
+| Command line | Atur `STARDUST_TABLE_PREFIX` di samping `STARDUST_DSN`. Tidak diatur atau kosong berarti tanpa prefix. |
+| Dua instalasi dalam satu database | Beri masing-masing prefix sendiri, misalnya `prod_` dan `stage_`. Keduanya tidak berbagi tabel, memakai nama lock yang berbeda, dan daemon-nya tidak saling menunggu. |
+
+Prefix memisahkan tabel, bukan hak akses, karena kedua instalasi tersambung sebagai user MySQL yang sama. Memisahkan tenant di dalam satu instalasi tetap dilakukan lewat `tenant_id`.

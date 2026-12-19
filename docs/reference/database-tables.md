@@ -4,6 +4,8 @@
 
 Nothing here is part of the versioned public API. Column shapes can change between releases. The methods on `StarDust` are what's covered by [Versioning and stability](/project/versioning).
 
+The tables are written here with their bare names. If you set `tablePrefix`, each name carries that prefix, so `entry_data` is `sd_entry_data` under `sd_`. See [Sharing a database with other applications](/usage/configuration#sharing-a-database-with-other-applications).
+
 ## Entry data
 
 `entry_data` is the system of record. Every entry, in every model, for every tenant, lives here as one row, with its full field set stored as JSON in a `fields` column next to `tenant_id`, `model_id`, `created_at`, `updated_at` and `deleted_at`. Deletion is soft: `deleted_at` is stamped, the row stays. Nothing else in the engine can hold a value this table doesn't also have. Every indexed slot is a materialization of a value that lives here first. See [Entries and payloads](/concepts/entries-and-payloads).
