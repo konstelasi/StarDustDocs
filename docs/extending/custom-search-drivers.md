@@ -64,6 +64,8 @@ $engine = new StarDust(new Config(
 
 `null` (the default) uses the bundled `MysqlNativeDriver`. Once injected, every call to `read()`, `get()` and `search()` routes through your driver after the same tenant-isolation and pre-flight validation every request already gets. An unknown field, a non-filterable one, or an operator your driver doesn't support is still rejected before your code is reached, exactly as it would be against the built-in driver. See [Errors](/reference/errors#reads-filters-and-sorts).
 
+`entryIdSubquery()` does not go through your driver. It always compiles SQL for the built-in slot pages, so it works the same whichever driver you inject. See [Filtering a query of your own](/usage/reading-entries#filtering-a-query-of-your-own).
+
 ## Keeping an external index in sync
 
 A driver only ever *reads*. Nothing about injecting one changes how StarDust writes, and mirroring your own `write()` calls into your external index is not enough on its own to keep it current: some changes StarDust makes are applied by a background daemon rather than by a write your application made directly. A field rename rewrites every entry in the model. A retype converts every stored value to its new type. A field or model deletion removes values outright. None of these correspond to a `write()` call you could hook.
