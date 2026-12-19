@@ -14,8 +14,9 @@ bin/stardust --help
 | `STARDUST_DSN` | A PDO DSN, e.g. `mysql:host=127.0.0.1;dbname=app`. |
 | `STARDUST_USER` | Database user. |
 | `STARDUST_PASS` | Database password. |
+| `STARDUST_TABLE_PREFIX` | Optional. A lowercase prefix for every table name, for a database that other applications share. Unset or empty means no prefix. See [Sharing a database with other applications](/usage/configuration#sharing-a-database-with-other-applications). |
 
-Every command below reads these three and nothing else.
+Every command below reads these four and nothing else.
 
 ## bootstrap
 

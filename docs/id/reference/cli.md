@@ -14,8 +14,9 @@ bin/stardust --help
 | `STARDUST_DSN` | DSN PDO, misalnya `mysql:host=127.0.0.1;dbname=app`. |
 | `STARDUST_USER` | User database. |
 | `STARDUST_PASS` | Password database. |
+| `STARDUST_TABLE_PREFIX` | Opsional. Prefix huruf kecil untuk setiap nama tabel, bagi database yang dipakai bersama aplikasi lain. Tidak diatur atau kosong berarti tanpa prefix. Lihat [Berbagi database dengan aplikasi lain](/id/usage/configuration#berbagi-database-dengan-aplikasi-lain). |
 
-Setiap perintah di bawah membaca ketiganya dan tidak ada yang lain.
+Setiap perintah di bawah membaca keempatnya dan tidak ada yang lain.
 
 ## bootstrap
 

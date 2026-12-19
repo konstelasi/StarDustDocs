@@ -51,6 +51,8 @@ Mulai dengan satu untuk masing-masing dan amati sinyal-sinyal di [Observabilitas
 
 **Pengecualian sesungguhnya adalah hosting tanpa shell dan tanpa cron, bukan "shared hosting" sebagai kategori.** Akun bergaya cPanel dengan MySQL 8 (atau MariaDB 10.11+) sungguhan dan crontab adalah target yang didukung penuh, termasuk ekspor asinkron. Satu-satunya hosting yang benar-benar dikecualikan adalah yang tidak punya shell, cron, maupun scheduled URL fetch. Shared hosting umumnya menjalankan MariaDB. Periksa versinya ke penyedia hosting Anda, karena versi di bawah 10.11 ditolak saat boot terlepas dari mode deployment.
 
+**Host yang memberi Anda satu database biasanya memakainya bersama perangkat lunak lain.** Nama tabel StarDust bersifat tetap, jadi atur `tablePrefix` (atau `STARDUST_TABLE_PREFIX` untuk CLI) sebelum bootstrap pertama, dan tabel bernama sama milik aplikasi lain dibiarkan. Instalasi StarDust kedua di database yang sama, misalnya salinan staging, memakai prefix sendiri, dan keduanya memiliki nama lock, file pid, dan file flag shutdown yang terpisah, sehingga tidak ada yang menahan `tick` yang lain. Lihat [Berbagi database dengan aplikasi lain](/id/usage/configuration#berbagi-database-dengan-aplikasi-lain).
+
 ### Perintah tick
 
 `bin/stardust tick` menjalankan Watcher, Liberator, dan Reconciler sebagai satu pass yang terbatas melalui satu koneksi database, berhenti saat kehabisan pekerjaan, kehabisan budget waktu, atau diminta shutdown. Satu baris cron menggantikan keempat daemon persisten, dan ini lebih dari sekadar kepraktisan. Empat proses yang menetap permanen memegang empat koneksi database secara terus-menerus, sementara shared hosting umumnya membatasi total koneksi akun di puluhan kecil, dipakai bersama dengan situs itu sendiri.
