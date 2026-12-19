@@ -21,6 +21,8 @@ The DTOs, value objects and enums that make up the public surface, grouped by th
 | `Entry` | `id`, `tenantId`, `modelId`, `fields`, `createdAt`, `deletedAt` | One entry, returned by `get()` and inside an `EntryPage`. `fields` merges values from indexed slots and the JSON payload, so callers should never need to know which a given value came from. |
 | `SearchRequest` | Same shape as `EntryQuery`, plus a non-nullable `correlationId` (empty string means "mint one") | The input to `search()`. Convert an `EntryQuery` with `SearchRequest::fromEntryQuery()`. |
 | `SearchResult` | Same shape as `EntryPage` | The result of `search()`. Convert to an `EntryPage` with `toEntryPage()`. |
+| `SqlFragment` | `sql`, `bindings` (`list<mixed>`) | The result of `entryIdSubquery()`. `sql` selects entry ids and has positional placeholders, and `bindings` holds their values in order. |
+| `SubqueryPlan` | enum: `Optimizer`, `HostDrives` | The fourth argument of `entryIdSubquery()`. `HostDrives` adds the MySQL hint `/*+ NO_SEMIJOIN() */` and makes no difference on MariaDB. |
 | `Cursor` | `opaque` (string) | The opaque next-page token. **Treat it as opaque.** Construct one only when round-tripping a token you already hold through your own storage; never build or inspect one by hand. |
 
 ## Filter nodes
@@ -78,11 +80,12 @@ The DTOs, value objects and enums that make up the public surface, grouped by th
 
 ## Enums
 
-Every enum in the public surface, gathered in one place. `SortDirection`, `SortTarget` and `TickStopReason` are documented above, alongside the type they belong to.
+Every enum in the public surface, gathered in one place. `SortDirection`, `SortTarget`, `SubqueryPlan` and `TickStopReason` are documented above, alongside the type they belong to.
 
 | Enum | Cases | |
 | :-- | :-- | :-- |
 | `ServerEngine` | `MYSQL`, `MARIADB` | The detected database engine, returned by `StarDust::serverEngine()`. Percona reports as `MYSQL`. |
 | `SortDirection` | `Asc`, `Desc` | See [Sorting](#sorting) above. |
 | `SortTarget` | `Id`, `CreatedAt`, `Field` | See [Sorting](#sorting) above. |
+| `SubqueryPlan` | `Optimizer`, `HostDrives` | See [Queries and results](#queries-and-results) above. |
 | `TickStopReason` | `IDLE`, `BUDGET_SPENT`, `SHUTDOWN`, `LOCK_CONTENDED` | See [Maintenance results](#maintenance-results) above. |

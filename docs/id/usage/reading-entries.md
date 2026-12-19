@@ -1,6 +1,6 @@
 # Membaca entry
 
-Ada tiga cara membaca: `get()` mengambil satu entry berdasarkan id, `getMany()` mengambil beberapa sekaligus, dan `read()` mengembalikan satu halaman hasil yang difilter, diurutkan, dan dipaginasi. Keduanya terisolasi per tenant di setiap query, dan keduanya membaca sebuah field dari slot terindeks bila ada dan dari payload JSON bila tidak, sehingga field tanpa slot tetap ikut kembali.
+Ada tiga cara membaca: `get()` mengambil satu entry berdasarkan id, `getMany()` mengambil beberapa sekaligus, dan `read()` mengembalikan satu halaman hasil yang difilter, diurutkan, dan dipaginasi. Keduanya terisolasi per tenant di setiap query, dan keduanya membaca sebuah field dari slot terindeks bila ada dan dari payload JSON bila tidak, sehingga field tanpa slot tetap ikut kembali. Bila Anda punya query sendiri dan ingin menyaring barisnya berdasarkan field StarDust, lihat [Menyaring query Anda sendiri](#menyaring-query-anda-sendiri).
 
 ## Membaca satu entry dengan get()
 
@@ -172,6 +172,65 @@ Mengurutkan berdasarkan id entry atau waktu pembuatan menyusuri index yang sudah
 Cursor milik urutan yang menghasilkannya. Ubah key, arah, atau null placement pengurutan dan cursor lama ditolak dengan `InvalidCursorException`, jadi mulai lagi dari halaman pertama. Itu pengaman, bukan keterbatasan yang perlu dicari jalan pintasnya: memakai ulang cursor akan diam-diam menelusuri urutan yang berbeda.
 
 Di MariaDB, pengurutan berdasarkan field menempatkan karakter supplementary-plane, kebanyakan emoji dan jauh di luar teks sehari-hari, di ujung yang berlawanan dari MySQL. Semua perbandingan lain, dan teks biasa dalam bahasa apa pun, terurut identik di kedua engine.
+
+## Menyaring query Anda sendiri
+
+`entryIdSubquery()` untuk aplikasi yang menyimpan tabelnya sendiri dengan kolom berisi id entry, misalnya tabel `products` yang setiap barisnya menunjuk ke satu entry StarDust. Method ini mengompilasi sebuah filter menjadi SQL yang memilih id dari entry yang cocok, dan query Anda sendiri menaruh SQL itu di dalam `WHERE ... IN (...)`. Urutan, ukuran hasil, dan kolom lain tetap ditentukan query Anda, sedangkan StarDust hanya menjawab entry mana yang cocok.
+
+```php
+use StarDust\Filter\Ast\AndNode;
+use StarDust\Filter\Ast\LeafNode;
+
+$fragment = $engine->entryIdSubquery(
+    tenantId: 42,
+    modelId:  $modelId,
+    filter:   new AndNode([
+        LeafNode::local('status', 'eq', 'active'),
+        LeafNode::local('employees', 'gt', 100),
+    ]),
+);
+
+// $fragment->sql       memilih entry_data.id, dengan placeholder posisional
+// $fragment->bindings  nilai untuk placeholder itu, berurutan
+$stmt = $pdo->prepare(
+    'SELECT products.sku FROM products'
+    . ' WHERE products.entry_id IN (' . $fragment->sql . ')'
+    . ' ORDER BY products.id LIMIT 20'
+);
+$stmt->execute($fragment->bindings);
+```
+
+Placeholder-nya posisional, jadi bila query Anda punya placeholder sendiri, nilainya dimasukkan sesuai urutan tanda tanya muncul di statement akhir. Filter yang datang sebagai JSON harus melewati decoder lebih dulu, seperti dijelaskan di [Menerima filter dalam bentuk JSON](/id/usage/searching#menerima-filter-dalam-bentuk-json). Mengoper `null` sebagai filter mencocokkan setiap entry model itu yang belum dihapus.
+
+Filter melewati pre-flight yang sama dengan `search()`. Filter pada field yang tidak dikenal melempar `UnknownFieldException`, dan filter pada field yang tidak filterable atau belum terindeks melempar `FieldNotFilterableException`, keduanya sebelum SQL apa pun dibuat. Tenant id yang bukan bilangan bulat positif melempar `InvalidTenantIdException`. Fragmen ini hanya mencocokkan entry milik tenant dan model yang Anda sebut, dan tidak pernah entry yang sudah di-soft-delete.
+
+Ada empat hal yang perlu diketahui sebelum memakainya.
+
+- Fragmen ini menyebut tabel milik StarDust sendiri, lengkap dengan table prefix bila Anda mengaturnya, jadi query yang memuatnya harus berjalan di database yang sama.
+- Fragmen tidak punya urutan dan batas, jadi biayanya bergantung pada query Anda dan pada banyaknya entry yang cocok. Pembacaan terbatas seperti di atas tidak berlaku untuknya.
+- Kompilasi satu fragmen untuk setiap query. Fragmen diawali pemeriksaan terhadap schema version saat ia dikompilasi, sehingga begitu registry berubah, misalnya saat sebuah field ditambahkan atau sebuah page disediakan, fragmen yang Anda simpan tidak cocok dengan apa pun. Anda mendapat hasil kosong, bukan nilai yang dibaca dari slot yang kini milik field lain.
+- Fragmen selalu membaca page slot bawaan, jadi search driver kustom di `Config` tidak dilibatkan. Model yang sedang dihapus tidak cocok dengan apa pun.
+
+### Memilih plan
+
+Argumen keempat adalah `StarDust\Search\Mysql\SubqueryPlan`, yang memberi tahu MySQL cara menjalankan subquery di dalam query Anda.
+
+```php
+use StarDust\Search\Mysql\SubqueryPlan;
+
+$fragment = $engine->entryIdSubquery(
+    tenantId: 42,
+    modelId:  $modelId,
+    filter:   LeafNode::local('employees', 'gt', 100),
+    plan:     SubqueryPlan::HostDrives,
+);
+```
+
+`SubqueryPlan::Optimizer` adalah bawaan dan tidak menambahkan apa pun, jadi MySQL yang memilih. Untuk filter yang selektif itulah plan yang cepat, karena MySQL mulai dari index field. Untuk filter yang mencocokkan hampir semua entry, MySQL membaca dan mengurutkan setiap yang cocok sebelum `LIMIT` Anda berlaku.
+
+`SubqueryPlan::HostDrives` menambahkan hint `/*+ NO_SEMIJOIN() */`, sehingga query Anda membaca barisnya sendiri dengan urutannya sendiri dan memeriksa setiap baris terhadap subquery. Query yang menelusuri index pada `ORDER BY`-nya lalu berhenti di `LIMIT`. Dalam satu pengukuran di MySQL 8.0 dengan 20.000 entry dan satu baris host untuk masing-masing, rentang yang mencocokkan 90% dari semuanya di bawah `ORDER BY id LIMIT 20` memakan 53 ms dengan plan bawaan dan 0,2 ms dengan `HostDrives`. Harganya beberapa milidetik lebih lambat untuk filter yang selektif, dan lebih lambat lagi bila query Anda memang harus membaca semua barisnya, jadi pilih plan ini untuk filter yang luas pada query dengan urutan terindeks dan `LIMIT`.
+
+Hint itu sintaks MySQL. MariaDB 10.11 membacanya sebagai komentar dan merencanakan subquery persis seperti pada `Optimizer`, sehingga di MariaDB pilihan ini tidak membuat perbedaan.
 
 ## Cache versi skema
 
