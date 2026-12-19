@@ -102,6 +102,12 @@ Satu record dari sebuah [model](#model), milik satu [tenant](#tenant). Secara fi
 
 **Lihat juga:** [Model](#model), [Payload](#payload).
 
+### Entry id subquery
+
+SQL yang memilih id dari [entry](#entry) yang cocok dengan sebuah filter, untuk Anda taruh di dalam `WHERE ... IN (...)` pada query Anda sendiri. Dengan ini, aplikasi yang menyimpan tabel id entry sendiri, misalnya tabel `products` yang menunjuk ke entry StarDust, bisa menyaring barisnya berdasarkan field StarDust, sementara query-nya sendiri yang menentukan urutan dan berapa banyak baris yang dikembalikan. Filternya diperiksa seperti filter lain, sehingga filter pada field yang belum [terindeks](#indexed) ditolak sebelum SQL apa pun dibuat. Fragmen ini membawa [schema version](#schema-version) saat ia dibuat dan tidak cocok dengan apa pun begitu registry berubah, jadi Anda perlu mengompilasi yang baru untuk setiap query. Fragmen ini selalu membaca slot bawaan, tidak pernah [search driver](#search-driver) kustom.
+
+**Lihat juga:** [Filter tree](#filter-tree), [Schema version](#schema-version).
+
 ### Exhaustion fallback
 
 Yang terjadi ketika Anda menulis field filterable dan tidak ada kapasitas [slot](#slot) yang tersedia: nilainya tetap masuk ke [payload](#payload) JSON, entry diantrekan untuk disalin kemudian, dan penulisan berhasil. Pilihan rancangannya adalah **penulisan tidak pernah gagal atau terblokir karena kehabisan kapasitas index**. Penulisan turun menjadi tanpa index sampai [Watcher](#watcher) menyediakan page dan [Reconciler](#reconciler) menyusul. Harganya, entry yang terdampak untuk sementara tidak terlihat oleh filter pada field itu.
@@ -263,6 +269,12 @@ Tabel kecil yang menyimpan entry yang penyalinan ke index-nya ditunda, hampir se
 Salinan otoritatif dari data Anda: di StarDust, selalu berupa [payload](#payload) JSON di `entry_data`, tidak pernah [slot](#slot) terindeks. Slot adalah cermin yang bisa di-query, yang bebas dibangun ulang, dikosongkan, atau dipindahkan engine kapan saja. Urutan inilah yang membuat setiap jaminan lain di sini aman: koersi yang gagal, backfill yang belum berjalan, dan slot yang sedang direklamasi semuanya hanya memengaruhi apa yang *bisa di-query*, tidak pernah apa yang *tersimpan*.
 
 **Lihat juga:** [Payload](#payload), [Slot](#slot).
+
+### Table prefix
+
+Teks yang diletakkan di depan nama setiap tabel yang dibuat StarDust, sehingga `entry_data` menjadi `sd_entry_data` dengan prefix `sd_`. Dengan ini StarDust bisa berbagi satu database dengan aplikasi lain, atau dengan instalasi kedua, tanpa bentrok nama tabel. Anda mengaturnya lewat `tablePrefix` di `Config` (atau `STARDUST_TABLE_PREFIX` di command line) sebelum bootstrap pertama, dan prefix itu juga dipakai pada nama advisory lock serta file pid dan file shutdown milik daemon. Tanpa prefix, tabel memakai nama aslinya.
+
+**Lihat juga:** [Schema registry](#schema-registry).
 
 ### Tenant
 

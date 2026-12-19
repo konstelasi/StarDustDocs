@@ -55,6 +55,10 @@
     "term": "Entry",
     "short": "One record of a model, belonging to one tenant."
   },
+  "entry-id-subquery": {
+    "term": "Entry id subquery",
+    "short": "SQL that selects the ids of the entries a filter matches, so your own query can use it to filter its rows by StarDust fields."
+  },
   "exhaustion-fallback": {
     "term": "Exhaustion fallback",
     "short": "What happens when you write a filterable field and no slot capacity is available: the value still lands in the JSON payload and the write succeeds."
@@ -158,6 +162,10 @@
   "system-of-record": {
     "term": "System of record",
     "short": "The authoritative copy of your data, which is always the JSON payload and never the indexed slots."
+  },
+  "table-prefix": {
+    "term": "Table prefix",
+    "short": "Text placed in front of the name of every table StarDust creates, so that StarDust can share a database with other applications."
   },
   "tenant": {
     "term": "Tenant",
