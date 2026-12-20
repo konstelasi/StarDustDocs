@@ -88,6 +88,7 @@ Kebanyakan deployment memanggil keduanya lewat CLI, bukan langsung dari kode.
 | `chronicler(?ShutdownSignal $shutdown = null): Chronicler` | Lihat [Chronicler](/id/operations/chronicler). |
 | `tick(?int $budgetSeconds = null, bool $advisories = false, bool $exports = false): TickReport` | Satu lintasan terbatas Watcher, Liberator, dan Reconciler, ditambah Chronicler bila `$exports` diaktifkan. Lihat [Perintah tick](/id/operations/deployment#perintah-tick). |
 | `combinedTick(): CombinedTick` | Factory di balik `tick()`, untuk pemanggil yang ingin menjalankan sendiri loop-nya, misalnya driver pasca-respons `fastcgi_finish_request()`. |
+| `runDaemon(string $daemonName, ?ShutdownSignal $shutdown = null): void` | Menjalankan satu daemon sampai diminta berhenti. Method di balik keempat perintah daemon, dengan nama-nama dalam `StarDust::DAEMONS`. Lihat [Menjalankan daemon dari kode Anda sendiri](/id/operations/deployment#menjalankan-daemon-dari-kode-anda-sendiri). |
 | `dlqReplayer(): DlqReplayer` | Kolaborator di balik `reconciler:dlq:replay`. Lihat [Dead-letter queue](/id/operations/reconciler#dead-letter-queue). |
 | `pollLoop(): PollLoop` | Scaffolding yang dipakai bersama oleh poll loop setiap daemon persisten. |
 | `shutdownSignal(string $daemonName): ShutdownSignal` | Sinyal gabungan SIGTERM/SIGINT + flag-file shutdown untuk satu daemon. |

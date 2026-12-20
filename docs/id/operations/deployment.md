@@ -47,6 +47,21 @@ Watcher berjalan sebagai tepat satu proses, dan itu dipaksakan, bukan sekadar sa
 
 Mulai dengan satu untuk masing-masing dan amati sinyal-sinyal di [Observabilitas](/id/operations/observability), seperti sync queue yang terus membesar, backfill window yang melebar, atau slot tombstoned yang usianya melewati satu-dua siklus, sebelum menambah jumlahnya.
 
+## Menjalankan daemon dari kode Anda sendiri
+
+`bin/stardust` adalah satu cara memulai daemon, dan `runDaemon()` adalah cara lainnya. Method inilah yang dipanggil keempat perintah daemon, dan integrasi framework dapat memakainya untuk memulai daemon dari perintah console miliknya sendiri tanpa membangun ulang lock file pid dan poll loop.
+
+```php
+// Salah satu dari StarDust::DAEMONS: 'watcher', 'reconciler', 'liberator' atau 'chronicler'.
+$engine->runDaemon('reconciler');
+```
+
+Pemanggilan ini berjalan sampai daemon diminta berhenti, lalu kembali. Setiap daemon melakukan polling pada interval yang dikonfigurasi untuknya. Watcher mengambil lock file pid lebih dulu dan melepasnya saat keluar, dan `runDaemon('watcher')` melempar `WatcherSingletonViolationException` bila proses lain sudah memegang lock itu. Reconciler, Liberator, dan Chronicler tidak mengambil lock, jadi jalankan sebanyak yang Anda mau.
+
+Secara bawaan method ini mendengarkan `SIGTERM` dan `SIGINT` bila `ext-pcntl` dimuat, serta file flag `.shutdown` yang dijelaskan di atas. Untuk menghentikannya dengan cara lain, berikan `ShutdownSignal` Anda sendiri sebagai argumen kedua. Chronicler menerima sinyal yang sama, sehingga permintaan shutdown berlaku di batas chunk berikutnya dari sebuah ekspor dan tidak menunggu seluruh job selesai.
+
+Nama yang tidak ada di `StarDust::DAEMONS` melempar `InvalidArgumentException` sebelum apa pun berjalan, jadi argumen console bisa diteruskan apa adanya.
+
 ## Hosting yang hanya punya cron dan shared hosting
 
 **Pengecualian sesungguhnya adalah hosting tanpa shell dan tanpa cron, bukan "shared hosting" sebagai kategori.** Akun bergaya cPanel dengan MySQL 8 (atau MariaDB 10.11+) sungguhan dan crontab adalah target yang didukung penuh, termasuk ekspor asinkron. Satu-satunya hosting yang benar-benar dikecualikan adalah yang tidak punya shell, cron, maupun scheduled URL fetch. Shared hosting umumnya menjalankan MariaDB. Periksa versinya ke penyedia hosting Anda, karena versi di bawah 10.11 ditolak saat boot terlepas dari mode deployment.

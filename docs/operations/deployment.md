@@ -47,6 +47,21 @@ The Watcher runs as exactly one process, and that's enforced, not a suggestion. 
 
 Start with one of each and watch the signals in [Observability](/operations/observability), such as a growing sync queue, a widening backfill window, or tombstoned slots aging past a cycle or two, before adding more.
 
+## Starting a daemon from your own code
+
+`bin/stardust` is one way to start a daemon, and `runDaemon()` is the other. It is the method the four daemon commands call, and a framework integration can use it to start a daemon from its own console command without rebuilding the pid file lock and the poll loop.
+
+```php
+// One of StarDust::DAEMONS: 'watcher', 'reconciler', 'liberator' or 'chronicler'.
+$engine->runDaemon('reconciler');
+```
+
+The call runs until the daemon is asked to shut down, then returns. Each daemon polls at its own configured interval. The Watcher takes its pid file lock first and releases it on the way out, and `runDaemon('watcher')` throws `WatcherSingletonViolationException` when another process already holds the lock. The Reconciler, Liberator and Chronicler take no lock, so run as many of them as you want.
+
+By default the method listens for `SIGTERM` and `SIGINT` when `ext-pcntl` is loaded, and for the `.shutdown` flag file described above. To stop it some other way, pass your own `ShutdownSignal` as the second argument. The Chronicler is given the same signal, so a shutdown request lands at the next chunk boundary of an export and does not wait for the whole job.
+
+A name that is not in `StarDust::DAEMONS` throws `InvalidArgumentException` before anything runs, so a console argument can be passed straight through.
+
 ## Cron-only and shared hosting
 
 **The real exclusion is shell-less, cron-less hosting, not "shared hosting" as a category.** A cPanel-style account with a real MySQL 8 (or MariaDB 10.11+) database and a crontab is a fully supported target, including async exports. The only hosting genuinely excluded is one with no shell, no cron, and no scheduled URL fetch. Shared hosting commonly runs MariaDB. Check the version with your host, since anything older than 10.11 is rejected at boot regardless of deployment mode.

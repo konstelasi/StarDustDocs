@@ -88,6 +88,7 @@ Most deployments reach these two through the CLI rather than calling them direct
 | `chronicler(?ShutdownSignal $shutdown = null): Chronicler` | See [Chronicler](/operations/chronicler). |
 | `tick(?int $budgetSeconds = null, bool $advisories = false, bool $exports = false): TickReport` | One bounded pass of the Watcher, Liberator and Reconciler, plus the Chronicler with `$exports`. See [The tick command](/operations/deployment#the-tick-command). |
 | `combinedTick(): CombinedTick` | The factory behind `tick()`, for a caller that wants to drive the run loop itself, such as a `fastcgi_finish_request()` post-response driver. |
+| `runDaemon(string $daemonName, ?ShutdownSignal $shutdown = null): void` | Runs one daemon until it is asked to shut down. The method behind the four daemon commands, with the names in `StarDust::DAEMONS`. See [Starting a daemon from your own code](/operations/deployment#starting-a-daemon-from-your-own-code). |
 | `dlqReplayer(): DlqReplayer` | The collaborator behind `reconciler:dlq:replay`. See [The dead-letter queue](/operations/reconciler#the-dead-letter-queue). |
 | `pollLoop(): PollLoop` | Scaffolding shared by every persistent daemon's poll loop. |
 | `shutdownSignal(string $daemonName): ShutdownSignal` | Composite SIGTERM/SIGINT + shutdown-flag-file signal for one daemon. |
