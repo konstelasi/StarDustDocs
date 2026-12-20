@@ -25,14 +25,14 @@ Mengonversi ke tipe yang sama hanya lewat begitu saja (nilai `datetime` dinormal
 
 | Dari → ke | Aturan |
 | :-- | :-- |
-| `string` → `int` | Hanya literal integer basis-10, tanpa desimal, tanpa pemisah ribuan, dan tanpa `+` di depan. Harus masuk dalam integer 64-bit bertanda. |
+| `string` → `int` | Hanya literal integer basis-10, tanpa desimal, tanpa pemisah ribuan, dan tanpa `+` di depan. Nol di depan tidak masalah, jadi `"007"` menjadi 7 dan `"-0"` menjadi 0. Harus masuk dalam integer 64-bit bertanda. |
 | `string` → `numeric` | Literal angka JSON, yang terdiri dari tanda opsional, digit, pecahan opsional, dan eksponen opsional. Tidak menerima `NaN` atau `Infinity`. |
-| `string` → `datetime` | RFC 3339 ketat dengan offset UTC eksplisit (`Z` atau `±HH:MM`) dan pecahan detik paling banyak enam digit. Nilai tanpa offset, dengan pecahan lebih panjang, atau dengan tanggal yang tidak ada seperti `2026-02-31`, tidak akan terkonversi. |
+| `string` → `datetime` | RFC 3339 ketat dengan offset UTC eksplisit (`Z` atau `±HH:MM`) dan pecahan detik paling banyak enam digit. `T` dan `Z` harus huruf kapital, seperti pada penulisan, jadi spasi atau pemisah huruf kecil tidak akan terkonversi. Nilai tanpa offset, dengan pecahan lebih panjang, atau dengan tanggal yang tidak ada seperti `2026-02-31`, tidak akan terkonversi. |
 | `int` → `string` | Digit desimal, dengan `-` di depan untuk nilai negatif. |
 | `int` → `numeric` | Tanpa kehilangan apa pun, karena setiap nilai `int` bisa direpresentasikan sebagai `numeric`. |
 | `numeric` → `string` | Bentuk desimal paling singkat yang bisa dibalik lagi, tanpa notasi ilmiah. |
 | `numeric` → `int` | Hanya bila nilainya sudah bernilai bulat dan masuk rentang integer 64-bit bertanda. Tidak dibulatkan dan tidak dipotong bila punya pecahan. |
-| `datetime` → `string` | RFC 3339, dinormalisasi ke UTC dengan akhiran `Z`. |
+| `datetime` → `string` | RFC 3339, dinormalisasi ke UTC dengan akhiran `Z`. Nilai tersimpan dibaca dengan offset, atau tanpa offset yang berarti UTC, dan dengan pecahan detik paling banyak enam digit. Selain itu, seperti `12/06/2026` atau tanggal tanpa jam, tidak akan terkonversi. |
 
 ## Pasangan tipe yang ditolak
 
@@ -40,7 +40,7 @@ Mengonversi ke tipe yang sama hanya lewat begitu saja (nilai `datetime` dinormal
 
 ## Nilai yang gagal dikonversi
 
-Nilai yang tidak cocok dengan aturannya menjadi `null` **hanya di slot**. Payload tetap menyimpan nilai aslinya, sehingga pembacaan tidak terpengaruh. Hanya filter atau pengurutan pada field itu yang akan melihat kekosongannya, dan itu tidak pernah memunculkan error. Setiap kegagalan memicu event audit `coercion_null` yang membawa satu dari sejumlah alasan tertutup: `out_of_range`, `non_integer` (nilai `numeric` yang tidak bulat menuju `int`), `malformed_datetime`, `malformed_number`, atau `unparseable`.
+Nilai yang tidak cocok dengan aturannya menjadi `null` **hanya di slot**. Payload tetap menyimpan nilai aslinya, sehingga pembacaan tidak terpengaruh. Hanya filter atau pengurutan pada field itu yang akan melihat kekosongannya, dan itu tidak pernah memunculkan error. Setiap kegagalan memicu event audit `coercion_null` yang membawa satu dari sejumlah alasan tertutup: `out_of_range`, `non_integer` (nilai `numeric` yang tidak bulat menuju `int`), `malformed_datetime` (`string` menuju `datetime`, atau datetime tersimpan menuju `string`, yang bentuknya tidak diterima), `malformed_number` (nilai yang seharusnya angka tetapi bukan literal angka yang valid, seperti `"12abc"` menuju `int`), atau `unparseable` (nilai JSON dengan struktur yang salah untuk tipe sumbernya).
 
 Nilai sumber yang tidak ada atau bernilai JSON `null` bukan kegagalan koersi sama sekali. Ia dibiarkan kosong, tanpa event, dan slot barunya memang tidak menyimpan apa-apa di sana.
 

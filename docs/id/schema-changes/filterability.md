@@ -26,6 +26,12 @@ $engine->demoteFieldFromFilterable(
 
 Registry-only dan selesai begitu method-nya kembali, jadi tidak ada backfill window sama sekali. Slot field itu langsung di-[tombstone](/id/concepts/slots-and-pages#tombstoned-lalu-direklamasi) untuk direklamasi [Liberator](/id/operations/liberator), dan sejak saat itu filter atau pengurutan pada field itu memunculkan `FieldNotFilterableException` atau `FieldNotSortableException`. Pembacaan tidak terpengaruh: field-nya tetap dikembalikan dengan benar, dilayani dari payload JSON seperti field non-filterable pada umumnya.
 
+## Nilai yang tidak cocok
+
+Promosi menyalin setiap nilai tersimpan ke slot baru, dan nilai yang tidak cocok dengan tipe terdeklarasi field menjadi `null` **hanya di slot**, disertai event `coercion_null`, sama seperti pada [retype](/id/schema-changes/retype#nilai-yang-gagal-dikonversi). Filter pada field itu lalu tidak pernah menemukan entry tersebut, sedangkan nilai JSON-nya tetap ada dan terbaca seperti sebelumnya.
+
+Ini paling penting untuk `datetime`, karena sebuah field bisa menyimpan nilai yang ditulis sebelum ia filterable. Datetime tersimpan dibaca sebagai RFC 3339 dengan offset, atau tanpa offset yang berarti UTC, dan dengan pecahan detik paling banyak enam digit. Tanggal tanpa jam, tanggal dengan hari lebih dulu seperti `12/06/2026`, teks bebas, dan tanggal yang tidak ada seperti `2026-02-31` semuanya menjadi `null` dengan alasan `malformed_datetime`.
+
 ## Apa yang terjadi pada slot-nya
 
 Promosi mengklaim slot bebas seperti field filterable lainnya: dari page mana pun yang sudah punya slot aktif untuk model yang sama, atau page tertua yang masih punya ruang bila modelnya belum punya slot sama sekali. Lihat [Siklus hidup slot](/id/concepts/slots-and-pages#siklus-hidup-slot) untuk progresi lengkap `free → assigned → backfilling → ready`.

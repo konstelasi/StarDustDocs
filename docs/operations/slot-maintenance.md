@@ -53,6 +53,8 @@ Compaction is what acts on a spread report: it relocates a model's filterable fi
 
 It's safe to re-run: a field already in its target position is skipped, so a compaction interrupted partway through simply picks up the remaining relocations on the next run.
 
+A relocation copies each value of a field into its new slot and checks it against the field's type on the way. A value written through the engine passes unchanged. On a model with old or dirty data, a stored `datetime` that does not fit, such as a date with no time, free text or a date that does not exist, becomes `null` in the new slot with a `coercion_null` event and the reason `malformed_datetime`. That is expected on such a model, and the JSON payload keeps the original value. A datetime written through the engine before nonexistent dates were refused, such as `2026-02-31`, is in this group too.
+
 ```php
 $plan = $engine->compactModel(tenantId: 42, modelId: $modelId, dryRun: true);
 ```
