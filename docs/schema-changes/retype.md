@@ -25,14 +25,14 @@ Converting to the same type is a pass-through (a `datetime` value is normalised 
 
 | From → to | Rule |
 | :-- | :-- |
-| `string` → `int` | A base-10 integer literal only, with no decimals, no thousands separators and no leading `+`. Must fit a signed 64-bit integer. |
+| `string` → `int` | A base-10 integer literal only, with no decimals, no thousands separators and no leading `+`. Leading zeros are fine, so `"007"` is 7 and `"-0"` is 0. Must fit a signed 64-bit integer. |
 | `string` → `numeric` | A JSON-number literal, made of an optional sign, digits, an optional fraction and an optional exponent. No `NaN` or `Infinity`. |
-| `string` → `datetime` | Strict RFC 3339 with an explicit UTC offset (`Z` or `±HH:MM`) and at most six fractional digits. A value with no offset, a longer fraction or a date that does not exist, such as `2026-02-31`, does not convert. |
+| `string` → `datetime` | Strict RFC 3339 with an explicit UTC offset (`Z` or `±HH:MM`) and at most six fractional digits. The `T` and the `Z` must be uppercase, as on a write, so a space or a lowercase separator does not convert. A value with no offset, a longer fraction or a date that does not exist, such as `2026-02-31`, does not convert. |
 | `int` → `string` | Decimal digits, with a leading `-` for negatives. |
 | `int` → `numeric` | Lossless, because every `int` value is representable as `numeric`. |
 | `numeric` → `string` | The shortest decimal form that round-trips, no scientific notation. |
 | `numeric` → `int` | Only when the value is already integer-valued and in signed 64-bit range. No rounding and no truncation of a fractional value. |
-| `datetime` → `string` | RFC 3339, normalised to UTC with a `Z` suffix. |
+| `datetime` → `string` | RFC 3339, normalised to UTC with a `Z` suffix. A stored value is read with an offset, or with none, which means UTC, and with at most six fractional digits. Anything else, such as `12/06/2026` or a date with no time, does not convert. |
 
 ## Rejected type pairs
 
@@ -40,7 +40,7 @@ Converting to the same type is a pass-through (a `datetime` value is normalised 
 
 ## Values that fail to convert
 
-A value that doesn't fit its rule converts to `null` **in the slot only**. The payload keeps the original value, so reads are unaffected. Only a filter or a sort on the field would ever see the gap, and it never raises an error. Each failure fires a `coercion_null` audit event carrying one of a closed set of reasons: `out_of_range`, `non_integer` (a non-integer `numeric` value going to `int`), `malformed_datetime`, `malformed_number`, or `unparseable`.
+A value that doesn't fit its rule converts to `null` **in the slot only**. The payload keeps the original value, so reads are unaffected. Only a filter or a sort on the field would ever see the gap, and it never raises an error. Each failure fires a `coercion_null` audit event carrying one of a closed set of reasons: `out_of_range`, `non_integer` (a non-integer `numeric` value going to `int`), `malformed_datetime` (a `string` going to `datetime`, or a stored datetime going to `string`, that is not in an accepted shape), `malformed_number` (a value that should be a number but is not a valid number literal, such as `"12abc"` going to `int`), or `unparseable` (a JSON value of the wrong structure for the source type).
 
 A missing or JSON-`null` source value is not a coercion failure at all. It is left absent, with no event, and the new slot has nothing to hold there.
 
