@@ -53,6 +53,8 @@ Compaction adalah tindakan yang menanggapi laporan spread: ia memindahkan field 
 
 Aman dijalankan ulang: field yang sudah berada di posisi targetnya dilewati, sehingga compaction yang terhenti di tengah jalan cukup melanjutkan sisa relokasi pada run berikutnya.
 
+Relokasi menyalin setiap nilai sebuah field ke slot barunya dan memeriksanya terhadap tipe field itu di tengah jalan. Nilai yang ditulis lewat engine lolos tanpa berubah. Pada model dengan data lama atau kotor, `datetime` tersimpan yang tidak cocok, seperti tanggal tanpa jam, teks bebas, atau tanggal yang tidak ada, menjadi `null` di slot baru disertai event `coercion_null` dan alasan `malformed_datetime`. Itu wajar pada model seperti itu, dan payload JSON tetap menyimpan nilai aslinya. Datetime yang ditulis lewat engine sebelum tanggal yang tidak ada ditolak, seperti `2026-02-31`, termasuk dalam kelompok ini.
+
 ```php
 $plan = $engine->compactModel(tenantId: 42, modelId: $modelId, dryRun: true);
 ```
