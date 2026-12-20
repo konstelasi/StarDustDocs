@@ -2,7 +2,7 @@
 
 ## Status pra-rilis
 
-Rilis saat ini adalah `0.3.0-alpha.2`, versi kedua yang dipublikasikan dari sebuah penulisan ulang dari nol. Ini alpha dalam arti yang penting: API publik masih mungkin berubah sebelum `0.3.0` dirilis sebagai versi stabil. Composer secara bawaan hanya me-resolve versi stabil, jadi `composer require damarbob/stardust` polos belum akan menemukan apa pun untuk diinstal. Gunakan flag `@alpha` sebagai gantinya.
+Rilis saat ini adalah `0.3.0-alpha.3`, versi ketiga yang dipublikasikan dari sebuah penulisan ulang dari nol. Ini alpha dalam arti yang penting: API publik masih mungkin berubah sebelum `0.3.0` dirilis sebagai versi stabil. Composer secara bawaan hanya me-resolve versi stabil, jadi `composer require damarbob/stardust` polos belum akan menemukan apa pun untuk diinstal. Gunakan flag `@alpha` sebagai gantinya.
 
 ```bash
 composer require damarbob/stardust:^0.3@alpha
