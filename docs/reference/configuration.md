@@ -9,6 +9,7 @@ Every `Config` field, grouped by the subsystem it tunes. See [Configuration](/us
 | `pdo` | None (required) | The connection. Must be constructed with `ATTR_ERRMODE => ERRMODE_EXCEPTION`. Native prepares (`ATTR_EMULATE_PREPARES => false`) are the tested default, and emulation works too. See [Prepare the PDO connection](/guide/installation#prepare-the-pdo-connection). |
 | `logger` | `StdoutNdjsonLogger` | A PSR-3 logger. Inject your own to route events somewhere other than stdout NDJSON. |
 | `clock` | `SystemClock` | A `psr/clock` implementation. Inject a frozen clock in tests. |
+| `tablePrefix` | `null` | Text placed in front of every table name, and of the advisory lock names and the daemons' file names, so StarDust can share a database with other applications. 1 to 16 lowercase letters, digits and underscores, starting with a letter. See [Sharing a database with other applications](/usage/configuration#sharing-a-database-with-other-applications). |
 
 ## Writes and imports
 
@@ -96,7 +97,7 @@ See [Time budgets](/operations/deployment#time-budgets).
 | Field | Default | Governs |
 | :-- | :-- | :-- |
 | `pidFileDir` | `sys_get_temp_dir() . '/stardust'` | Where the Watcher's lock file and every daemon's shutdown-flag file live. |
-| `lockNamespace` | `null` | Qualifies the engine's two database advisory lock names so two installations sharing one database server don't collide. `null` derives it from the database name. See [Shared hosting and the lock namespace](/usage/configuration#shared-hosting-and-the-lock-namespace). |
+| `lockNamespace` | `null` | Qualifies the engine's two database advisory lock names so two installations sharing one database server don't collide. `null` derives it from the database name and the table prefix. See [Shared hosting and the lock namespace](/usage/configuration#shared-hosting-and-the-lock-namespace). |
 
 ## Schema registration
 

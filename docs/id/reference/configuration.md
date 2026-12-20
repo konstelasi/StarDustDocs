@@ -9,6 +9,7 @@ Setiap field `Config`, dikelompokkan menurut subsistem yang disetelnya. Lihat [K
 | `pdo` | Tidak ada (wajib) | Koneksinya. Harus dibuat dengan `ATTR_ERRMODE => ERRMODE_EXCEPTION`. Native prepares (`ATTR_EMULATE_PREPARES => false`) adalah bawaan yang diuji, dan emulasi juga bisa dipakai. Lihat [Menyiapkan koneksi PDO](/id/guide/installation#menyiapkan-koneksi-pdo). |
 | `logger` | `StdoutNdjsonLogger` | Logger PSR-3. Suntikkan milik Anda sendiri untuk mengarahkan event ke tempat lain selain stdout NDJSON. |
 | `clock` | `SystemClock` | Implementasi `psr/clock`. Suntikkan clock yang dibekukan dalam test. |
+| `tablePrefix` | `null` | Teks yang diletakkan di depan setiap nama tabel, serta nama advisory lock dan nama file daemon, agar StarDust bisa berbagi database dengan aplikasi lain. 1 sampai 16 huruf kecil, angka, atau garis bawah, diawali huruf. Lihat [Berbagi database dengan aplikasi lain](/id/usage/configuration#berbagi-database-dengan-aplikasi-lain). |
 
 ## Penulisan dan impor
 
@@ -96,7 +97,7 @@ Lihat [Batas waktu (budget)](/id/operations/deployment#batas-waktu-budget).
 | Field | Bawaan | Mengatur |
 | :-- | :-- | :-- |
 | `pidFileDir` | `sys_get_temp_dir() . '/stardust'` | Tempat file lock Watcher dan flag-file shutdown setiap daemon berada. |
-| `lockNamespace` | `null` | Mengkualifikasi dua nama advisory lock database milik engine agar dua instalasi yang berbagi satu server database tidak bertabrakan. `null` menurunkannya dari nama database. Lihat [Shared hosting dan lock namespace](/id/usage/configuration#shared-hosting-dan-lock-namespace). |
+| `lockNamespace` | `null` | Mengkualifikasi dua nama advisory lock database milik engine agar dua instalasi yang berbagi satu server database tidak bertabrakan. `null` menurunkannya dari nama database dan table prefix. Lihat [Shared hosting dan lock namespace](/id/usage/configuration#shared-hosting-dan-lock-namespace). |
 
 ## Pendaftaran skema
 

@@ -100,6 +100,12 @@ One record of a [model](#model), belonging to one [tenant](#tenant). Physically 
 
 **See also:** [Model](#model), [Payload](#payload).
 
+### Entry id subquery
+
+SQL that selects the ids of the [entries](#entry) a filter matches, for your own query to place inside its `WHERE ... IN (...)`. It lets an application that keeps its own table of entry ids, such as a `products` table pointing at StarDust entries, filter its rows by StarDust fields while its own query decides the order and how many rows come back. The filter is checked like any other, so a filter on a field that is not [indexed](#indexed) is rejected before any SQL is built. The fragment carries the [schema version](#schema-version) it was built at and matches nothing once the registry changes, so you compile a fresh one for each query. It always reads the built-in slots, never a custom [search driver](#search-driver).
+
+**See also:** [Filter tree](#filter-tree), [Schema version](#schema-version).
+
 ### Exhaustion fallback
 
 What happens when you write a filterable field and no [slot](#slot) capacity is available: the value still lands in the JSON [payload](#payload), the entry is queued for later mirroring, and the write succeeds. The design choice here is that **writes never fail or block for lack of index capacity**. They degrade to unindexed until the [Watcher](#watcher) provisions a page and the [Reconciler](#reconciler) catches up. The cost is that the affected entries are temporarily invisible to filters on that field.
@@ -261,6 +267,12 @@ The small table holding entries whose indexed mirroring was deferred, almost alw
 The authoritative copy of your data: in StarDust, always the JSON [payload](#payload) in `entry_data`, never the indexed [slots](#slot). The slots are a queryable mirror that the engine is free to rebuild, null out, or relocate at any time. This ordering is what makes every other guarantee here safe: a coercion that fails, a backfill that has not run, and a slot being reclaimed all affect what is *queryable*, never what is *stored*.
 
 **See also:** [Payload](#payload), [Slot](#slot).
+
+### Table prefix
+
+Text placed in front of the name of every table StarDust creates, so that `entry_data` becomes `sd_entry_data` under the prefix `sd_`. It lets StarDust share one database with other applications, or with a second installation, without their table names colliding. You set it with `tablePrefix` in `Config` (or `STARDUST_TABLE_PREFIX` on the command line) before the first bootstrap, and it also qualifies the advisory lock names and the daemons' pid and shutdown files. With no prefix the tables keep their bare names.
+
+**See also:** [Schema registry](#schema-registry).
 
 ### Tenant
 

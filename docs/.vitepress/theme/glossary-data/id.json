@@ -55,6 +55,10 @@
     "term": "Entry",
     "short": "Satu record dari sebuah model, milik satu tenant."
   },
+  "entry-id-subquery": {
+    "term": "Entry id subquery",
+    "short": "SQL yang memilih id entry yang cocok dengan sebuah filter, sehingga query Anda sendiri bisa memakainya untuk menyaring barisnya berdasarkan field StarDust."
+  },
   "exhaustion-fallback": {
     "term": "Exhaustion fallback",
     "short": "Yang terjadi saat Anda menulis field filterable tapi kapasitas slot sedang habis: nilainya tetap masuk ke payload JSON dan write-nya tetap berhasil."
@@ -158,6 +162,10 @@
   "system-of-record": {
     "term": "System of record",
     "short": "Salinan otoritatif data Anda, yaitu selalu payload JSON dan tidak pernah slot yang terindeks."
+  },
+  "table-prefix": {
+    "term": "Table prefix",
+    "short": "Teks yang diletakkan di depan nama setiap tabel yang dibuat StarDust, sehingga StarDust bisa berbagi database dengan aplikasi lain."
   },
   "tenant": {
     "term": "Tenant",

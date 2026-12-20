@@ -51,6 +51,8 @@ Start with one of each and watch the signals in [Observability](/operations/obse
 
 **The real exclusion is shell-less, cron-less hosting, not "shared hosting" as a category.** A cPanel-style account with a real MySQL 8 (or MariaDB 10.11+) database and a crontab is a fully supported target, including async exports. The only hosting genuinely excluded is one with no shell, no cron, and no scheduled URL fetch. Shared hosting commonly runs MariaDB. Check the version with your host, since anything older than 10.11 is rejected at boot regardless of deployment mode.
 
+**A host that gives you one database usually shares it with other software.** StarDust's tables have fixed names, so set `tablePrefix` (or `STARDUST_TABLE_PREFIX` for the CLI) before the first bootstrap, and a table of the same name that belongs to another application is left alone. A second StarDust installation in the same database, such as a staging copy, takes a prefix of its own, and the two keep separate lock names, pid files and shutdown flag files, so neither holds up the other's `tick`. See [Sharing a database with other applications](/usage/configuration#sharing-a-database-with-other-applications).
+
 ### The tick command
 
 `bin/stardust tick` runs the Watcher, Liberator and Reconciler as one bounded pass over a single database connection, stopping when it runs out of work, runs out of its time budget, or is asked to shut down. One cron line replaces the four persistent daemons, which matters beyond convenience. Four permanently-resident processes hold four database connections continuously, and shared hosts commonly cap an account's total connections in the low tens, shared with the site itself.

@@ -81,6 +81,7 @@ The defaults suit most installations. These are the ones people reach for first:
 | `clock` | UTC system clock | In tests. |
 | `artifactDir` | `sys_get_temp_dir()/stardust` | In production, to point at a persistent, writable directory that is **not web-servable**. Export files and async import payloads live here, so the daemons must use the same directory. See [the note below](#settings-and-the-bundled-daemons). |
 | `pidFileDir` | `sys_get_temp_dir()/stardust` | Where the Watcher's pid file and the shutdown flag files live. Point it at a local, writable directory. |
+| `tablePrefix` | None | When the database is shared with other applications or with a second installation. See [Sharing a database with other applications](#sharing-a-database-with-other-applications). |
 | `queryFilterLimits` | Depth 8, 256 nodes, 4 096-character strings | If you accept filters from untrusted clients and want tighter bounds. See [Security](/operations/security#accepting-untrusted-filters). |
 | `searchDriver` | Built-in MySQL driver | To delegate reads to an external search service. See [Custom search drivers](/extending/custom-search-drivers). |
 | `pageIndexHeadroom` | 4 | To change how much spare index capacity each new page carries. See [Tuning](/operations/tuning#index-headroom). |
@@ -91,7 +92,7 @@ Tuning the daemons (chunk sizes, worker pacing, lock retries) is covered in [Tun
 
 ### Settings and the bundled daemons
 
-A `Config` only affects the process that builds it. **`bin/stardust` builds its own `Config` from `STARDUST_DSN`, `STARDUST_USER` and `STARDUST_PASS` alone, and leaves every other setting at its default.** So a value you set in your application, such as `artifactDir`, `pidFileDir`, `pageIndexHeadroom` or a chunk size, does not reach the daemons started with `bin/stardust`.
+A `Config` only affects the process that builds it. **`bin/stardust` builds its own `Config` from `STARDUST_DSN`, `STARDUST_USER`, `STARDUST_PASS` and the optional `STARDUST_TABLE_PREFIX` alone, and leaves every other setting at its default.** So a value you set in your application, such as `artifactDir`, `pidFileDir`, `pageIndexHeadroom` or a chunk size, does not reach the daemons started with `bin/stardust`.
 
 For most settings that means the defaults apply to the daemons. For `artifactDir` it matters more, because your application and the daemons have to use the same directory. [Integrating with your application](/usage/integrating#running-the-daemons-next-to-your-app) explains how to keep them in agreement, and how to run a daemon from your own script when you need custom settings.
 
@@ -99,7 +100,7 @@ For most settings that means the defaults apply to the daemons. For `artifactDir
 
 StarDust takes two MySQL advisory locks. MySQL scopes advisory lock names to the whole *server*, not to your database, so on a host where many accounts share one MySQL server, two StarDust installations would otherwise compete for the same lock names and each would periodically stall waiting for the other.
 
-`Config::$lockNamespace` defaults to `null`, which derives a private namespace from your database name. That is correct automatically and needs no action from you.
+`Config::$lockNamespace` defaults to `null`, which derives a private namespace from your database name and your table prefix. That is correct automatically and needs no action from you.
 
 Set it explicitly only in two situations:
 
@@ -109,3 +110,22 @@ Set it explicitly only in two situations:
 Any non-empty string works. It is only an identifier, never a secret, and the value never leaves your server.
 
 **One upgrade note.** Locks named under an older, unqualified scheme and the current per-installation scheme do not recognise each other. When you deploy a version that changes the scheme, stop your daemons (or pause the cron line) first, rather than restarting them one at a time. On a cron schedule that costs one skipped run. See [Upgrading](/operations/upgrading).
+
+## Sharing a database with other applications
+
+By default StarDust creates its tables with bare names such as `entry_data`, `stardust_models` and `entry_slots_page_1`, and assumes that nothing else in the database uses those names. A host that gives you a single database often breaks that assumption. Set a <Term id="table-prefix">table prefix</Term> and every table StarDust creates gets that text in front of its name, so with `sd_` the tables are `sd_entry_data`, `sd_stardust_models`, `sd_entry_slots_page_1` and so on, and an application that owns its own `entry_data` keeps it untouched. The rest of this documentation writes the tables with their bare names, so read the prefix in front of each one if you use it.
+
+```php
+$engine = new StarDust(new Config(pdo: $pdo, tablePrefix: 'sd_'));
+$engine->bootstrap();
+```
+
+| Topic | What holds |
+| :-- | :-- |
+| What a prefix may be | 1 to 16 characters, lowercase letters, digits and underscores, starting with a letter. Anything else throws `InvalidArgumentException` when the `Config` is built. The prefix is joined as written, so write `sd_` and not `sd`. |
+| What it covers | Every table, the named constraints inside them, the advisory lock names, the Watcher's pid file and the shutdown flag files. Nothing else in your database is touched. |
+| When to choose it | Before the first `bootstrap()`. StarDust does not rename tables, so pointing a database that already holds data at a different prefix starts a second, empty installation beside the first. |
+| Command line | Set `STARDUST_TABLE_PREFIX` next to `STARDUST_DSN`. Unset or empty means no prefix. |
+| Two installations in one database | Give each its own prefix, such as `prod_` and `stage_`. They share no tables, they take different lock names, and their daemons never wait for each other. |
+
+A prefix separates the tables and not the permissions, because both installations connect as the same MySQL user. Separating tenants inside one installation is still done by `tenant_id`.
