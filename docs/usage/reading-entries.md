@@ -1,6 +1,6 @@
 # Reading entries
 
-There are three ways to read: `get()` fetches one entry by id, `getMany()` fetches several at once, and `read()` returns a filtered, sorted, paginated page. Both are tenant-isolated on every query, and both read a field from its indexed slot when it has one and from the JSON payload otherwise, so a field without a slot still comes back.
+There are three ways to read: `get()` fetches one entry by id, `getMany()` fetches several at once, and `read()` returns a filtered, sorted, paginated page. Both are tenant-isolated on every query, and both read a field from its indexed slot when it has one and from the JSON payload otherwise, so a field without a slot still comes back. If you have a query of your own and want to filter its rows by StarDust fields, see [Filtering a query of your own](#filtering-a-query-of-your-own).
 
 ## Reading one entry with get()
 
@@ -172,6 +172,65 @@ Sorting by entry id or by creation time walks an existing index and costs nothin
 A cursor belongs to the ordering that produced it. Change the sort key, its direction or its null placement and the old cursor is refused with `InvalidCursorException`, so start again from the first page. That is a guard, not a limitation to work around: reusing the cursor would silently walk a different sequence.
 
 On MariaDB, a field sort orders supplementary-plane characters, mostly emoji and well outside everyday text, at the opposite end from MySQL. Every other comparison, and ordinary text in any language, sorts identically on both engines.
+
+## Filtering a query of your own
+
+`entryIdSubquery()` is for an application that keeps its own table with a column holding an entry id, such as a `products` table whose rows each point at a StarDust entry. It compiles a filter to SQL that selects the ids of the matching entries, and your own query places that SQL inside `WHERE ... IN (...)`. Your query then decides the order, the page size and the other columns, and StarDust only answers which entries match.
+
+```php
+use StarDust\Filter\Ast\AndNode;
+use StarDust\Filter\Ast\LeafNode;
+
+$fragment = $engine->entryIdSubquery(
+    tenantId: 42,
+    modelId:  $modelId,
+    filter:   new AndNode([
+        LeafNode::local('status', 'eq', 'active'),
+        LeafNode::local('employees', 'gt', 100),
+    ]),
+);
+
+// $fragment->sql       selects entry_data.id, with positional placeholders
+// $fragment->bindings  the values for those placeholders, in order
+$stmt = $pdo->prepare(
+    'SELECT products.sku FROM products'
+    . ' WHERE products.entry_id IN (' . $fragment->sql . ')'
+    . ' ORDER BY products.id LIMIT 20'
+);
+$stmt->execute($fragment->bindings);
+```
+
+The placeholders are positional, so when your own query has placeholders too, the values go in the order the question marks appear in the finished statement. A filter that arrives as JSON goes through the decoder first, as described in [Accepting filters as JSON](/usage/searching#accepting-filters-as-json). Passing `null` as the filter matches every entry of the model that has not been deleted.
+
+The filter goes through the same pre-flight as `search()`. A filter on an unknown field raises `UnknownFieldException`, and a filter on a field that is not filterable or not indexed yet raises `FieldNotFilterableException`, in both cases before any SQL is built. A tenant id that is not a positive integer raises `InvalidTenantIdException`. The fragment only ever matches entries of the tenant and model you named, and never a soft-deleted entry.
+
+Four things to know before you use it.
+
+- The fragment names StarDust's own tables, with the table prefix applied if you set one, so the query that holds it has to run against the same database.
+- It has no order and no limit, so what it costs depends on your query and on how many entries match. The bounded read described above does not apply to it.
+- Compile one for each query. The fragment begins with a check against the schema version it was compiled at, so once the registry changes, for example when a field is added or a page is provisioned, a fragment you kept matches nothing. You get an empty result instead of values read from a slot that now belongs to another field.
+- It always reads the built-in slot pages, so a custom search driver set in `Config` is not consulted. A model that is being deleted matches nothing.
+
+### Choosing a plan
+
+The fourth argument is a `StarDust\Search\Mysql\SubqueryPlan`, which tells MySQL how to run the subquery inside your query.
+
+```php
+use StarDust\Search\Mysql\SubqueryPlan;
+
+$fragment = $engine->entryIdSubquery(
+    tenantId: 42,
+    modelId:  $modelId,
+    filter:   LeafNode::local('employees', 'gt', 100),
+    plan:     SubqueryPlan::HostDrives,
+);
+```
+
+`SubqueryPlan::Optimizer` is the default and adds nothing, so MySQL chooses. For a selective filter that is the fast plan, because it starts from the field's index. For a filter that matches most entries it reads and sorts every match before your `LIMIT` applies.
+
+`SubqueryPlan::HostDrives` adds the hint `/*+ NO_SEMIJOIN() */`, so your query reads its own rows in its own order and checks each one against the subquery. A query that walks an index in its `ORDER BY` then stops at its `LIMIT`. In one measurement on MySQL 8.0 with 20,000 entries and one host row for each, a range matching 90% of them under `ORDER BY id LIMIT 20` took 53 ms with the default and 0.2 ms with `HostDrives`. The cost is a few milliseconds more for a selective filter, and a slower query when yours has to read all its rows anyway, so choose it for a broad filter in a query with an indexed order and a `LIMIT`.
+
+The hint is MySQL syntax. MariaDB 10.11 reads it as a comment and plans the subquery exactly as under `Optimizer`, so on MariaDB the choice makes no difference.
 
 ## The schema-version cache
 

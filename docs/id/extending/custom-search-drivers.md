@@ -64,6 +64,8 @@ $engine = new StarDust(new Config(
 
 `null` (bawaan) memakai `MysqlNativeDriver` yang sudah dibundel. Begitu disuntikkan, setiap pemanggilan `read()`, `get()`, dan `search()` melewati driver Anda setelah validasi isolasi tenant dan pre-flight yang sama yang selalu didapat setiap request. Field yang tidak dikenal, non-filterable, atau operator yang tidak didukung driver Anda tetap ditolak sebelum kode Anda tercapai, persis seperti terhadap driver bawaan. Lihat [Error](/id/reference/errors#pembacaan-filter-dan-pengurutan).
 
+`entryIdSubquery()` tidak melewati driver Anda. Ia selalu mengompilasi SQL untuk page slot bawaan, sehingga bekerja sama saja driver mana pun yang Anda suntikkan. Lihat [Menyaring query Anda sendiri](/id/usage/reading-entries#menyaring-query-anda-sendiri).
+
 ## Menjaga indeks eksternal tetap sinkron
 
 Sebuah driver hanya pernah *membaca*. Tidak ada apa pun soal menyuntikkannya yang mengubah cara StarDust menulis, dan mencerminkan pemanggilan `write()` Anda sendiri ke index eksternal Anda saja tidak cukup untuk menjaganya tetap terkini: sebagian perubahan yang dibuat StarDust diterapkan oleh sebuah daemon di latar belakang, bukan oleh penulisan yang dibuat langsung aplikasi Anda. Sebuah rename field menulis ulang setiap entry dalam model. Sebuah retype mengonversi setiap nilai tersimpan ke tipe barunya. Penghapusan field atau model menghapus nilainya sama sekali. Tidak satu pun dari ini berkaitan dengan pemanggilan `write()` yang bisa Anda "kaitkan".

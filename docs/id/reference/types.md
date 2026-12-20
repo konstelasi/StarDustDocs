@@ -21,6 +21,8 @@ DTO, value object, dan enum yang membentuk permukaan publik, dikelompokkan menur
 | `Entry` | `id`, `tenantId`, `modelId`, `fields`, `createdAt`, `deletedAt` | Satu entry, dikembalikan oleh `get()` dan di dalam `EntryPage`. `fields` menggabungkan nilai dari slot terindeks dan payload JSON, jadi pemanggil tidak pernah perlu tahu sebuah nilai berasal dari yang mana. |
 | `SearchRequest` | Bentuk sama seperti `EntryQuery`, ditambah `correlationId` yang tidak nullable (string kosong berarti "buatkan satu") | Input untuk `search()`. Konversi dari `EntryQuery` dengan `SearchRequest::fromEntryQuery()`. |
 | `SearchResult` | Bentuk sama seperti `EntryPage` | Hasil `search()`. Konversi ke `EntryPage` dengan `toEntryPage()`. |
+| `SqlFragment` | `sql`, `bindings` (`list<mixed>`) | Hasil `entryIdSubquery()`. `sql` memilih id entry dan memakai placeholder posisional, sedangkan `bindings` berisi nilainya secara berurutan. |
+| `SubqueryPlan` | enum: `Optimizer`, `HostDrives` | Argumen keempat `entryIdSubquery()`. `HostDrives` menambahkan hint MySQL `/*+ NO_SEMIJOIN() */` dan tidak membuat perbedaan di MariaDB. |
 | `Cursor` | `opaque` (string) | Token halaman berikutnya yang opaque. **Perlakukan sebagai opaque.** Buat satu hanya saat mengoper ulang token yang sudah Anda pegang lewat penyimpanan Anda sendiri; jangan pernah membuat atau memeriksanya sendiri. |
 
 ## Filter node
@@ -78,11 +80,12 @@ DTO, value object, dan enum yang membentuk permukaan publik, dikelompokkan menur
 
 ## Enum
 
-Semua enum di permukaan publik, dikumpulkan di satu tempat. `SortDirection`, `SortTarget`, dan `TickStopReason` sudah dijelaskan di atas, di sisi tipe yang menjadi miliknya.
+Semua enum di permukaan publik, dikumpulkan di satu tempat. `SortDirection`, `SortTarget`, `SubqueryPlan`, dan `TickStopReason` sudah dijelaskan di atas, di sisi tipe yang menjadi miliknya.
 
 | Enum | Case | |
 | :-- | :-- | :-- |
 | `ServerEngine` | `MYSQL`, `MARIADB` | Engine database yang terdeteksi, dikembalikan oleh `StarDust::serverEngine()`. Percona dilaporkan sebagai `MYSQL`. |
 | `SortDirection` | `Asc`, `Desc` | Lihat [Pengurutan](#pengurutan) di atas. |
 | `SortTarget` | `Id`, `CreatedAt`, `Field` | Lihat [Pengurutan](#pengurutan) di atas. |
+| `SubqueryPlan` | `Optimizer`, `HostDrives` | Lihat [Query dan hasilnya](#query-dan-hasilnya) di atas. |
 | `TickStopReason` | `IDLE`, `BUDGET_SPENT`, `SHUTDOWN`, `LOCK_CONTENDED` | Lihat [Hasil perawatan](#hasil-perawatan) di atas. |
