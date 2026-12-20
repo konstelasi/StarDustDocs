@@ -26,6 +26,12 @@ $engine->demoteFieldFromFilterable(
 
 Registry-only and complete when the call returns, so there is no backfill window at all. The field's slot is [tombstoned](/concepts/slots-and-pages#tombstoned-and-reclaimed) immediately for the [Liberator](/operations/liberator) to reclaim, and from that instant a filter or a sort against the field raises `FieldNotFilterableException` or `FieldNotSortableException`. Reads are unaffected: the field keeps returning correctly, served from the JSON payload the way any non-filterable field always is.
 
+## Values that don't fit
+
+Promotion copies each stored value into the new slot, and a value that does not fit the field's declared type goes in as `null` **in the slot only**, with a `coercion_null` event, the same as in a [retype](/schema-changes/retype#values-that-fail-to-convert). A filter on the field then never finds that entry, and its JSON value stays and reads as before.
+
+This matters most for `datetime`, because a field may hold values written before it was filterable. A stored datetime is read as RFC 3339 with an offset, or with none, which means UTC, and with at most six fractional digits. A date with no time, a day-first date such as `12/06/2026`, free text and a date that does not exist, such as `2026-02-31`, all become `null` with the reason `malformed_datetime`.
+
 ## What happens to the slot
 
 Promotion claims a free slot the same way any other filterable field would: from whichever page already carries a live slot for the same model, or the oldest page with room if the model has none yet. See [A slot's lifecycle](/concepts/slots-and-pages#a-slots-lifecycle) for the full `free → assigned → backfilling → ready` progression.
