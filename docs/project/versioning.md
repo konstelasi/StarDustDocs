@@ -2,7 +2,7 @@
 
 ## Pre-release status
 
-The current release is `0.3.0-alpha.2`, the second published version of a ground-up rewrite. It is an alpha in the sense that matters: the public API may still change before `0.3.0` ships as a stable release. Composer only resolves stable versions by default, so a bare `composer require damarbob/stardust` won't find anything to install yet. Use the `@alpha` flag instead.
+The current release is `0.3.0-alpha.3`, the third published version of a ground-up rewrite. It is an alpha in the sense that matters: the public API may still change before `0.3.0` ships as a stable release. Composer only resolves stable versions by default, so a bare `composer require damarbob/stardust` won't find anything to install yet. Use the `@alpha` flag instead.
 
 ```bash
 composer require damarbob/stardust:^0.3@alpha

@@ -2,6 +2,45 @@
 
 Semua perubahan penting pada proyek ini didokumentasikan di sini. Formatnya berdasarkan [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), dan penomoran versinya mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Lihat [Versi dan stabilitas](/id/project/versioning) untuk artinya selama seri alpha.
 
+## [0.3.0-alpha.3] - 2026-12-20
+
+Rilis ini menambahkan cara membaca banyak entry berdasarkan id dalam satu statement, prefix tabel untuk berbagi database, SQL fragment yang bisa dipakai query Anda sendiri untuk memfilter, dan fungsi yang menjalankan satu daemon dari kode Anda sendiri. Rilis ini juga memberi field filterable yang baru slot-nya saat field itu didaftarkan pada model yang masih kosong, dan memperketat cara retype, promosi, dan compaction membaca nilai tersimpan, sehingga nilai yang tidak valid tidak lagi disimpan sebagai sesuatu yang bukan dirinya. Ini masih alpha, jadi API publik mungkin berubah sebelum 0.3.0.
+
+### Ditambahkan
+
+- **Membaca banyak entry berdasarkan id**: `StarDust::getMany(int $tenantId, array $entryIds)` mengembalikan entry untuk sebuah daftar id dalam satu statement, dengan entry id sebagai key. Id yang tidak ada, milik tenant lain, atau sudah di-soft-delete tidak disertakan dalam hasilnya. Satu pemanggilan menerima paling banyak 1000 id dan memunculkan `TooManyEntryIdsException` bila lebih. Search driver kustom boleh mengimplementasikan `BatchPointReadInterface` agar bisa menjawabnya dalam satu statement, dan driver yang tidak mengimplementasikannya ditanya untuk setiap id lewat `get()`-nya sendiri (1733713, 88af4ad, 8afbad9).
+- **Prefix tabel**:
+  - `Config::$tablePrefix`, dan `STARDUST_TABLE_PREFIX` untuk CLI, memberi prefix pada setiap tabel yang dibuat engine, sehingga database yang juga dipakai perangkat lunak lain atau instalasi StarDust kedua bisa dipakai bersama. Prefix harus cocok dengan `[a-z][a-z0-9_]{0,15}`, dan yang lain memunculkan `InvalidArgumentException`.
+  - Prefix itu juga berlaku pada nama constraint, kedua nama advisory lock, serta nama file pid dan file shutdown, sehingga dua instalasi tidak pernah saling menahan. `lockNamespace()` diturunkan dari nama database dan prefix.
+  - Aplikasi dan setiap daemon harus diberi prefix yang sama. Bila tidak diatur, tidak ada yang berubah (06534a9, 7201034, f2a329c, a950d2c, 6c6f26e, 51f6bc6).
+- **Entry id subquery**: `StarDust::entryIdSubquery()` mengompilasi sebuah filter menjadi `SqlFragment` yang memilih id entry yang cocok, untuk diletakkan query Anda sendiri di dalam `WHERE ... IN (...)`. Ia menjalankan pemeriksaan yang sama dengan `search()` dan selalu membaca page slot bawaan, tidak pernah driver kustom. `SubqueryPlan::HostDrives` menambahkan hint MySQL `NO_SEMIJOIN()` agar host query bisa berjalan dari tabelnya sendiri. Hint ini tidak berpengaruh di MariaDB (cff9ed4, 8b068ef, 67a169f).
+- **Menjalankan daemon dari kode Anda sendiri**: `StarDust::runDaemon()` menjalankan salah satu nama dalam `StarDust::DAEMONS` sampai diminta berhenti. Keempat perintah daemon `bin/stardust` kini memanggilnya, dan integrasi framework bisa memanggilnya dari perintah console miliknya sendiri. Watcher tetap mengambil lock file pid dan memunculkan `WatcherSingletonViolationException` bila proses lain memegangnya (242186e, 25022b1, 2e8eca1).
+- **Slot saat registrasi**: `Config::$reserveSlotAtRegistration`, aktif secara bawaan, memberi field filterable baru pada model tanpa entry slot terindeksnya dalam transaksi yang sama dengan pendaftaran field, bila ada slot terindeks yang bebas. Bila tidak ada, field terdaftar seperti sebelumnya dan mengambil slotnya pada penulisan pertama (d36b01e, 1b63da6).
+
+### Diubah
+
+- **Penulisan dan filter pada tanggal**:
+  - Penulisan yang mengirim tanggal yang tidak ada, seperti `2026-02-31`, ke field `datetime` yang filterable kini memunculkan `UncoercibleSlotValueException`. Kode sebelumnya menyimpan tanggal yang digeser maju, di sini menjadi 3 Maret. Pada `bulkWrite()`, seluruh chunk, 500 entry secara bawaan, di-rollback.
+  - Batas filter berupa tanggal yang tidak ada ditolak dengan `value_type_mismatch`, padahal sebelumnya mencari tanggal yang digeser maju (563b427).
+- **Pembacaan kapasitas**: Hitungan slot bebas milik Watcher dan laporan kapasitas membaca slot mana yang terindeks satu kali dari data dictionary, menggantikan satu pencarian untuk setiap baris slot. Bedanya terasa pada instalasi dengan banyak page (749bad1, b633646).
+- **Compaction pada data datetime yang kotor**: Relokasi membaca `datetime` tersimpan seperti retype sekarang. Nilai di luar bentuk yang diterima, termasuk tanggal yang tidak ada yang diterima rilis sebelumnya dan disimpan setelah digeser maju, menjadi `NULL` di slot baru disertai event `coercion_null`, dan payload JSON tetap menyimpan nilai aslinya (d390331).
+
+### Diperbaiki
+
+- **Retype dan promosi membaca nilai tersimpan dengan aturan penulisan**:
+  - `string` ke `datetime` menghasilkan `NULL` dengan alasan `malformed_datetime` untuk tanggal yang tidak ada, jam 24, atau detik 60, padahal sebelumnya menyimpan tanggal yang digeser maju (e11db80).
+  - `string` ke `datetime` hanya menerima `T` dan `Z` huruf kapital, seperti penulisan. Spasi atau pemisah huruf kecil sebelumnya menghasilkan nilai dan kini menghasilkan `NULL` dengan `malformed_datetime` (dfaf365).
+  - Promosi field yang berisi datetime, dan `datetime` ke `string`, membaca nilai tersimpan sebagai RFC 3339 dengan offset atau sebagai nilai tanpa offset yang berarti UTC. Tanggal tanpa jam, tanggal dengan hari lebih dulu, dan teks bebas menghasilkan `NULL` dengan `malformed_datetime`. Baris itu tidak ditemukan oleh filter pada field tersebut dan nilai JSON-nya tetap ada (d390331).
+  - Semuanya membaca paling banyak enam digit pecahan detik, batas yang juga dimiliki penulisan. Digit ketujuh dulu diterima (68a4718).
+- **Retype angka**:
+  - `numeric` ke `string` menulis setiap digit tanpa eksponen. Kode sebelumnya hanya menyimpan sekitar 14 digit, sehingga nilai di bawah 1e-14, seperti `1.0E-20`, menjadi `"0"` (b2e02a7).
+  - `string` ke `int` menerima nol di depan, jadi `"007"` menjadi 7 dan `"-0"` menjadi 0. Sebelumnya keduanya `NULL` dengan alasan `out_of_range` (11704dc).
+  - Nilai `string` ke `int` yang bukan literal integer melaporkan `malformed_number`, padahal sebelumnya `unparseable`. Apa pun yang mengelompokkan event `coercion_null` menurut alasan akan melihat nilai barunya (e6d4043).
+
+### Keterbatasan yang diketahui
+
+- Batasan yang tercantum pada 0.3.0-alpha.2 tetap berlaku.
+
 ## [0.3.0-alpha.2] - 2026-10-31
 
 Rilis ini membuat pembacaan dan penulisan massal lebih murah, mengindeks field teks lewat key yang dihitung dari seluruh nilainya, dan membiarkan pengurutan field memilih ke mana entry tanpa nilai ditempatkan. Rilis ini juga memperbaiki kasus ketika field yang sedang dipromosikan bisa difilter sebelum entry lamanya selesai disalin. Ini masih alpha, jadi API publik mungkin berubah sebelum 0.3.0. Instal dengan `composer require damarbob/stardust:^0.3@alpha`.
@@ -76,5 +115,6 @@ Rilis pertama dari seri 0.3: sebuah penulisan ulang dari nol, bukan upgrade dari
 - Search driver bersifat read-only, dan belum ada change feed untuk menjaga index eksternal tetap sinkron. Lihat [Menjaga indeks eksternal tetap sinkron](/id/extending/custom-search-drivers#menjaga-indeks-eksternal-tetap-sinkron).
 - Di MariaDB, filter rentang dan pengurutan field menempatkan karakter supplementary-plane (kebanyakan emoji) di ujung yang berlawanan dari MySQL.
 
+[0.3.0-alpha.3]: https://github.com/damarbob/StarDust/compare/v0.3.0-alpha.2...v0.3.0-alpha.3
 [0.3.0-alpha.2]: https://github.com/damarbob/StarDust/compare/v0.3.0-alpha.1...v0.3.0-alpha.2
 [0.3.0-alpha.1]: https://github.com/damarbob/StarDust/compare/v0.2.0-alpha.3...v0.3.0-alpha.1
